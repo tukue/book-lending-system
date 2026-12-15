@@ -1,0 +1,72 @@
+package se.lexicon.springboot_practice.service;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import se.lexicon.springboot_practice.dto.BookRequest;
+import se.lexicon.springboot_practice.dto.BookResponse;
+import se.lexicon.springboot_practice.entity.Book;
+import se.lexicon.springboot_practice.exception.ResourceNotFoundException;
+import se.lexicon.springboot_practice.repository.BookRepository;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class BookService {
+
+    private final BookRepository bookRepository;
+
+    @Transactional(readOnly = true)
+    public List<BookResponse> getAllBooks() {
+        return bookRepository.findAll().stream().map(this::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<BookResponse> getAvailableBooks() {
+        return bookRepository.findByAvailableTrue().stream().map(this::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public BookResponse getBookById(Long id) {
+        return toResponse(findById(id));
+    }
+
+    public BookResponse addBook(BookRequest request) {
+        Book book = Book.builder()
+                .title(request.getTitle())
+                .author(request.getAuthor())
+                .isbn(request.getIsbn())
+                .available(true)
+                .build();
+        return toResponse(bookRepository.save(book));
+    }
+
+    public BookResponse updateBook(Long id, BookRequest request) {
+        Book book = findById(id);
+        book.setTitle(request.getTitle());
+        book.setAuthor(request.getAuthor());
+        book.setIsbn(request.getIsbn());
+        return toResponse(bookRepository.save(book));
+    }
+
+    public void deleteBook(Long id) {
+        bookRepository.delete(findById(id));
+    }
+
+    private Book findById(Long id) {
+        return bookRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Book not found with id: " + id));
+    }
+
+    private BookResponse toResponse(Book book) {
+        return BookResponse.builder()
+                .id(book.getId())
+                .title(book.getTitle())
+                .author(book.getAuthor())
+                .isbn(book.getIsbn())
+                .available(book.isAvailable())
+                .build();
+    }
+}

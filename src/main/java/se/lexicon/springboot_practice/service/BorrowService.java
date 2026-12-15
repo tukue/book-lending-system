@@ -2,6 +2,7 @@ package se.lexicon.springboot_practice.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import se.lexicon.springboot_practice.dto.BorrowRequest;
 import se.lexicon.springboot_practice.dto.BorrowResponse;
 import se.lexicon.springboot_practice.entity.Book;
@@ -19,6 +20,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@Transactional
 public class BorrowService {
 
     private final BookRepository bookRepository;

@@ -1,9 +1,11 @@
 package se.lexicon.springboot_practice.entity;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotBlank;
 import lombok.*;
 
 @Entity
+@Table(name = "books")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -14,8 +16,17 @@ public class Book {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @NotBlank
+    @Column(nullable = false)
     private String title;
+
+    @NotBlank
+    @Column(nullable = false)
     private String author;
+
+    @Column(unique = true)
     private String isbn;
+
+    @Column(nullable = false)
     private boolean available = true;
 }
