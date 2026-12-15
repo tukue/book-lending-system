@@ -2,6 +2,7 @@ package se.lexicon.springboot_practice.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import se.lexicon.springboot_practice.dto.BorrowRequest;
 import se.lexicon.springboot_practice.dto.BorrowResponse;
 import se.lexicon.springboot_practice.entity.Book;
@@ -19,6 +20,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@Transactional
 public class BorrowService {
 
     private final BookRepository bookRepository;
@@ -39,11 +41,12 @@ public class BorrowService {
         book.setAvailable(false);
         bookRepository.save(book);
 
+        LocalDate today = LocalDate.now();
         BorrowRecord record = BorrowRecord.builder()
                 .book(book)
                 .member(member)
-                .borrowDate(LocalDate.now())
-                .dueDate(LocalDate.now().plusDays(request.getBorrowDays()))
+                .borrowDate(today)
+                .dueDate(today.plusDays(request.getBorrowDays()))
                 .status(BorrowStatus.BORROWED)
                 .build();
 
@@ -54,6 +57,10 @@ public class BorrowService {
     public BorrowResponse returnBook(Long recordId) {
         BorrowRecord record = borrowRecordRepository.findById(recordId)
                 .orElseThrow(() -> new ResourceNotFoundException("Borrow record not found with id: " + recordId));
+
+        if (record.getStatus() == BorrowStatus.RETURNED) {
+            throw new IllegalStateException("Borrow record " + recordId + " has already been returned");
+        }
 
         record.setReturnDate(LocalDate.now());
         record.setStatus(BorrowStatus.RETURNED);

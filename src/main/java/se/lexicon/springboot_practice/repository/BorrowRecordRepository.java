@@ -8,4 +8,6 @@ import java.util.List;
 public interface BorrowRecordRepository extends JpaRepository<BorrowRecord, Long> {
     List<BorrowRecord> findByMemberId(Long memberId);
     List<BorrowRecord> findByDueDateBeforeAndStatus(LocalDate date, BorrowRecord.BorrowStatus status);
+    boolean existsByBookIdAndStatus(Long bookId, BorrowRecord.BorrowStatus status);
+    boolean existsByMemberIdAndStatus(Long memberId, BorrowRecord.BorrowStatus status);
 }
