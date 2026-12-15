@@ -6,8 +6,10 @@ import org.springframework.transaction.annotation.Transactional;
 import se.lexicon.springboot_practice.dto.BookRequest;
 import se.lexicon.springboot_practice.dto.BookResponse;
 import se.lexicon.springboot_practice.entity.Book;
+import se.lexicon.springboot_practice.entity.BorrowRecord;
 import se.lexicon.springboot_practice.exception.ResourceNotFoundException;
 import se.lexicon.springboot_practice.repository.BookRepository;
+import se.lexicon.springboot_practice.repository.BorrowRecordRepository;
 
 import java.util.List;
 
@@ -17,6 +19,7 @@ import java.util.List;
 public class BookService {
 
     private final BookRepository bookRepository;
+    private final BorrowRecordRepository borrowRecordRepository;
 
     @Transactional(readOnly = true)
     public List<BookResponse> getAllBooks() {
@@ -52,7 +55,11 @@ public class BookService {
     }
 
     public void deleteBook(Long id) {
-        bookRepository.delete(findById(id));
+        Book book = findById(id);
+        if (borrowRecordRepository.existsByBookIdAndStatus(id, BorrowRecord.BorrowStatus.BORROWED)) {
+            throw new IllegalStateException("Cannot delete book '" + book.getTitle() + "' as it is currently on loan");
+        }
+        bookRepository.delete(book);
     }
 
     private Book findById(Long id) {

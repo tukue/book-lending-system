@@ -6,7 +6,9 @@ import org.springframework.transaction.annotation.Transactional;
 import se.lexicon.springboot_practice.dto.MemberRequest;
 import se.lexicon.springboot_practice.dto.MemberResponse;
 import se.lexicon.springboot_practice.entity.Member;
+import se.lexicon.springboot_practice.entity.BorrowRecord;
 import se.lexicon.springboot_practice.exception.ResourceNotFoundException;
+import se.lexicon.springboot_practice.repository.BorrowRecordRepository;
 import se.lexicon.springboot_practice.repository.MemberRepository;
 
 import java.util.List;
@@ -17,6 +19,7 @@ import java.util.List;
 public class MemberService {
 
     private final MemberRepository memberRepository;
+    private final BorrowRecordRepository borrowRecordRepository;
 
     @Transactional(readOnly = true)
     public List<MemberResponse> getAllMembers() {
@@ -44,7 +47,11 @@ public class MemberService {
     }
 
     public void deleteMember(Long id) {
-        memberRepository.delete(findById(id));
+        Member member = findById(id);
+        if (borrowRecordRepository.existsByMemberIdAndStatus(id, BorrowRecord.BorrowStatus.BORROWED)) {
+            throw new IllegalStateException("Cannot delete member '" + member.getName() + "' as they have unreturned books");
+        }
+        memberRepository.delete(member);
     }
 
     private Member findById(Long id) {
