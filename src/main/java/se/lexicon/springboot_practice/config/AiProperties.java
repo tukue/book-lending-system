@@ -18,9 +18,9 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties("library.ai")
 public record AiProperties(
         @DefaultValue("false") boolean enabled,
-        @NotBlank @Pattern(regexp = "[a-z][a-z0-9-]*") @DefaultValue("ollama") String provider,
-        @NotNull @DefaultValue("http://localhost:11434") URI baseUrl,
-        @NotBlank @Size(max = 128) @DefaultValue("mistral:7b") String model,
+        @NotBlank @Pattern(regexp = "[a-z][a-z0-9-]*") String provider,
+        @NotNull URI baseUrl,
+        @NotBlank @Size(max = 128) String model,
         @Min(1) @Max(30) @DefaultValue("5") int connectTimeoutSeconds,
         @Min(1) @Max(300) @DefaultValue("60") int readTimeoutSeconds,
         @Min(1) @Max(4096) @DefaultValue("512") int maxOutputTokens,

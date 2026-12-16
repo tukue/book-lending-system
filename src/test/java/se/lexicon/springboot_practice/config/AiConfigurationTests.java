@@ -33,10 +33,7 @@ class AiConfigurationTests {
         runner.run(context -> {
             assertThat(context).hasNotFailed().doesNotHaveBean(ChatModel.class)
                     .doesNotHaveBean(ChatClient.class).doesNotHaveBean("aiHttpClient");
-            AiProperties properties = context.getBean(AiProperties.class);
-            assertThat(properties.enabled()).isFalse();
-            assertThat(properties.model()).isEqualTo("mistral:7b");
-            assertThat(properties.provider()).isEqualTo("ollama");
+            assertThat(context).doesNotHaveBean(AiProperties.class);
         });
     }
 
@@ -49,12 +46,13 @@ class AiConfigurationTests {
     @Test
     void invalidConfigurationFailsAtStartup() {
         for (String invalidProperty : new String[]{
-                "library.ai.model=", "library.ai.connect-timeout-seconds=0",
+                "library.ai.provider=", "library.ai.base-url=", "library.ai.model=",
+                "library.ai.connect-timeout-seconds=0",
                 "library.ai.read-timeout-seconds=301", "library.ai.max-output-tokens=-1",
                 "library.ai.temperature=3", "library.ai.base-url=file:///tmp/model",
                 "library.ai.base-url=http://user:password@localhost:11434",
                 "library.ai.provider=unknown"}) {
-            runner.withPropertyValues("library.ai.enabled=true", invalidProperty)
+            configuredRunner().withPropertyValues(invalidProperty)
                     .run(context -> assertThat(context).hasFailed());
         }
     }
@@ -66,14 +64,12 @@ class AiConfigurationTests {
         when(provider.id()).thenReturn("custom");
         when(provider.createChatModel(any(), any())).thenReturn(model);
 
-        runner.withBean("customProvider", AiModelProvider.class, () -> provider)
+        configuredRunner().withBean("customProvider", AiModelProvider.class, () -> provider)
                 .withPropertyValues("library.ai.enabled=true", "library.ai.provider=custom")
                 .run(context -> {
                     assertThat(context).hasNotFailed().hasSingleBean(ChatClient.class);
                     assertThat(context.getBean("aiChatModel")).isSameAs(model);
-                    assertThat(context.getBean("recommendationChatModel")).isSameAs(model);
-                    assertThat(context.getBean("aiChatClient"))
-                            .isSameAs(context.getBean("recommendationChatClient"));
+                    assertThat(context.getBean("aiChatClient")).isInstanceOf(ChatClient.class);
                     verify(provider).createChatModel(context.getBean(AiProperties.class),
                             context.getBean("aiHttpClient", java.net.http.HttpClient.class));
                 });
@@ -83,7 +79,7 @@ class AiConfigurationTests {
     void duplicateProviderIdsFailWithAnExplicitError() {
         AiModelProvider duplicate = mock(AiModelProvider.class);
         when(duplicate.id()).thenReturn("ollama");
-        runner.withBean("duplicateProvider", AiModelProvider.class, () -> duplicate)
+        configuredRunner().withBean("duplicateProvider", AiModelProvider.class, () -> duplicate)
                 .withPropertyValues("library.ai.enabled=true")
                 .run(context -> assertThat(context.getStartupFailure())
                         .hasRootCauseMessage("Expected exactly one AI provider for 'ollama', found 2"));
@@ -92,7 +88,8 @@ class AiConfigurationTests {
     @Test
     void enabledWithoutAnyProviderFailsWithAnExplicitError() {
         new ApplicationContextRunner().withUserConfiguration(AiConfiguration.class)
-                .withPropertyValues("library.ai.enabled=true")
+                .withPropertyValues("library.ai.enabled=true", "library.ai.provider=ollama",
+                        "library.ai.base-url=http://127.0.0.1:11434", "library.ai.model=test-model")
                 .run(context -> assertThat(context.getStartupFailure())
                         .hasRootCauseMessage("Expected exactly one AI provider for 'ollama', found 0"));
     }
@@ -206,8 +203,27 @@ class AiConfigurationTests {
         }
     }
 
+    @Test
+    void enabledRequiresExplicitProviderServerAndModel() {
+        runner.withPropertyValues("library.ai.enabled=true")
+                .run(context -> assertThat(context).hasFailed());
+        for (String missing : new String[]{"provider", "base-url", "model"}) {
+            var settings = new java.util.ArrayList<>(java.util.List.of(
+                    "library.ai.enabled=true", "library.ai.provider=ollama",
+                    "library.ai.base-url=http://127.0.0.1:11434", "library.ai.model=test-model"));
+            settings.removeIf(setting -> setting.startsWith("library.ai." + missing + "="));
+            runner.withPropertyValues(settings.toArray(String[]::new))
+                    .run(context -> assertThat(context).hasFailed());
+        }
+    }
+
+    private ApplicationContextRunner configuredRunner() {
+        return runner.withPropertyValues("library.ai.enabled=true", "library.ai.provider=ollama",
+                "library.ai.base-url=http://127.0.0.1:11434", "library.ai.model=test-model");
+    }
+
     private ApplicationContextRunner enabledRunner(HttpServer server) {
-        return runner.withPropertyValues("library.ai.enabled=true",
+        return configuredRunner().withPropertyValues(
                 "library.ai.base-url=http://127.0.0.1:" + server.getAddress().getPort());
     }
 }

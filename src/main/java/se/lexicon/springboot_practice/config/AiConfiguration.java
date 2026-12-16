@@ -13,10 +13,10 @@ import org.springframework.context.annotation.Configuration;
 import se.lexicon.springboot_practice.ai.AiModelProvider;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(AiProperties.class)
 public class AiConfiguration {
 
     @Configuration(proxyBeanMethods = false)
+    @EnableConfigurationProperties(AiProperties.class)
     @ConditionalOnProperty(prefix = "library.ai", name = "enabled", havingValue = "true")
     static class EnabledAiConfiguration {
 
@@ -28,7 +28,7 @@ public class AiConfiguration {
                     .build();
         }
 
-        @Bean({"aiChatModel", "recommendationChatModel"})
+        @Bean
         ChatModel aiChatModel(AiProperties properties,
                 @Qualifier("aiHttpClient") HttpClient httpClient, ObjectProvider<AiModelProvider> providers) {
             var matches = providers.stream()
@@ -40,7 +40,7 @@ public class AiConfiguration {
             return matches.getFirst().createChatModel(properties, httpClient);
         }
 
-        @Bean({"aiChatClient", "recommendationChatClient"})
+        @Bean
         ChatClient aiChatClient(@Qualifier("aiChatModel") ChatModel model) {
             return ChatClient.create(model);
         }
