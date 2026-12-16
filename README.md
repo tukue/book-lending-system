@@ -68,9 +68,9 @@ providers. AI is **disabled by default**; normal startup and CI tests do not
 require a model server, credentials, or downloaded models. This feature prepares
 client beans for future consumers and does not expose an AI endpoint.
 
-To enable AI, register or select an available `AiModelProvider` adapter and
-explicitly supply its provider ID, server URL, and model ID. There is no default
-provider, endpoint, or model. Provision the model separately when required by
+No provider implementation is bundled. To enable AI, add an `AiModelProvider`
+adapter and explicitly supply its provider ID, server URL, and model ID. There is
+no default provider, endpoint, or model. Provision the model separately when required by
 its provider.
 
 ```bash
@@ -117,8 +117,8 @@ Adapters must honor the configured timeout and generation limits, avoid startup
 network calls and model downloads, and configure retries explicitly. The supplied
 HTTP client is managed by Spring and closes at shutdown; adapters must not close
 it. Provider credentials belong in external configuration, never in the common
-model settings or source control. The included adapter uses synchronous requests
-with one attempt and no automatic retries. Streaming needs separate transport and
+model settings or source control. Provider adapters own transport behavior,
+including retries and timeout enforcement. Streaming needs separate transport and
 timeout configuration.
 
 The configured server receives prompts and may incur usage costs or consume local
@@ -127,5 +127,6 @@ authorization, and request limits when adding an AI endpoint.
 
 Run `mvn test` to verify disabled startup, required configuration, property
 validation, configured request options, custom provider selection, ambiguous
-provider rejection, provider failure handling, and response timeouts. Tests use an
-HTTP stub on loopback and never call a real model.
+provider rejection, client delegation, and error propagation. Tests register
+mock providers and models; they do not call a model server. Each adapter should
+add its own transport, timeout, and retry tests.
