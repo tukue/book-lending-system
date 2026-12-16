@@ -11,8 +11,7 @@ public class HomeController {
     public Map<String, String> home() {
         return Map.of(
             "app", "Book Borrowing System",
-            "endpoints", "/api/books, /api/members, /api/borrow",
-            "h2-console", "/h2-console"
+            "endpoints", "/api/books, /api/members, /api/borrow"
         );
     }
 }
