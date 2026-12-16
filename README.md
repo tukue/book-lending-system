@@ -61,9 +61,10 @@ src/main/java/se/lexicon/springboot_practice/
 - App: http://localhost:8082
 - H2 Console: http://localhost:8082/h2-console
 
-## Optional local AI setup
+## Optional AI setup
 
-The first AI feature configures a Spring AI client for local Ollama inference.
+The AI configuration uses Spring AI interfaces with pluggable model providers.
+The included Ollama adapter defaults to local Mistral 7B inference.
 It is **disabled by default**. The application and CI tests do not need Ollama,
 an API key, or a downloaded model. Recommendation endpoints will be added in a
 separate feature; this step only prepares the client.
@@ -78,26 +79,41 @@ ollama pull mistral:7b
 Run the application with AI enabled:
 
 ```bash
-AI_ENABLED=true OLLAMA_MODEL=mistral:7b ./mvnw spring-boot:run
+AI_ENABLED=true AI_PROVIDER=ollama AI_MODEL=mistral:7b ./mvnw spring-boot:run
 ```
 
 | Environment variable | Default | Purpose |
 |---|---|---|
 | `AI_ENABLED` | `false` | Create the AI model and client beans |
-| `AI_PROVIDER` | `ollama` | Provider; only Ollama is implemented in this feature |
-| `OLLAMA_BASE_URL` | `http://localhost:11434` | Server URL configured by the operator |
-| `OLLAMA_MODEL` | `mistral:7b` | Installed model tag |
+| `AI_PROVIDER` | `ollama` | ID of a registered `AiModelProvider` bean |
+| `AI_BASE_URL` | `http://localhost:11434` | Server URL configured by the operator |
+| `AI_MODEL` | `mistral:7b` | Provider model ID or installed model tag |
 | `LIBRARY_AI_CONNECT_TIMEOUT_SECONDS` | `5` | Connection timeout, 1–30 seconds |
 | `LIBRARY_AI_READ_TIMEOUT_SECONDS` | `60` | Synchronous response timeout, 1–300 seconds |
 | `LIBRARY_AI_MAX_OUTPUT_TOKENS` | `512` | Maximum generated tokens, 1–4096 |
 | `LIBRARY_AI_TEMPERATURE` | `0.2` | Generation temperature, 0–2 |
 
 Settings bind to the validated `library.ai` configuration properties. Invalid
-settings fail startup. Configuration creates a provider-neutral `ChatModel` bean
-named `recommendationChatModel` and a `ChatClient` named `recommendationChatClient`
-only when enabled. Inject them with qualifiers if other models are added later.
+settings, unknown providers, and duplicate selected provider IDs fail startup.
+Configuration creates a provider-neutral `ChatModel` bean named `aiChatModel` and
+a `ChatClient` named `aiChatClient` only when enabled. The previous names
+`recommendationChatModel` and `recommendationChatClient` remain aliases.
+`OLLAMA_MODEL` and `OLLAMA_BASE_URL` remain fallback environment variables;
+`AI_MODEL` and `AI_BASE_URL` take precedence when both are supplied.
 
-Startup never contacts Ollama or downloads a model. Synchronous calls use the
+To add another provider, implement `AiModelProvider` and register it as a Spring
+bean using `@Component` or `@Bean`. Its `id()` is selected through `AI_PROVIDER`;
+its `createChatModel(...)` constructs the provider-specific Spring AI model using
+the common settings and managed HTTP client. Shared configuration and consuming
+services require no changes or provider switches. Add the provider's dependencies,
+credential configuration, and tests in that adapter. Only Ollama is included
+currently; setting an arbitrary provider name does not install an integration.
+Other adapters must honor the timeout and generation limits, avoid startup network
+calls, and configure retries explicitly. Provider credentials belong in external
+configuration, never in the common model settings or source control.
+
+The included Ollama adapter never contacts its server or downloads a model at
+startup. Its synchronous calls use the
 configured timeouts and make one attempt, without automatic retries. Streaming
 is outside this feature; its reactive transport needs separate timeout settings.
 Client resources close when the application shuts down.
@@ -109,5 +125,6 @@ include the earlier security work: bring in authentication and request limits
 before exposing a future AI endpoint publicly.
 
 Run `mvn test` to verify disabled startup, property validation, configured request
-options, provider failure handling, and response timeouts. Tests use an HTTP stub
+options, custom provider selection, ambiguous provider rejection, provider failure
+handling, and response timeouts. Tests use an HTTP stub
 on loopback and never call a real model.

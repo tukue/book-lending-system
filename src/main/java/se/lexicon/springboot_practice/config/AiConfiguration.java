@@ -4,20 +4,13 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.ollama.OllamaChatModel;
-import org.springframework.ai.ollama.api.OllamaApi;
-import org.springframework.ai.ollama.api.OllamaChatOptions;
-import org.springframework.ai.ollama.management.ModelManagementOptions;
-import org.springframework.ai.ollama.management.PullModelStrategy;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.retry.RetryPolicy;
-import org.springframework.core.retry.RetryTemplate;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.web.client.RestClient;
+import se.lexicon.springboot_practice.ai.AiModelProvider;
 
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(AiProperties.class)
@@ -35,36 +28,20 @@ public class AiConfiguration {
                     .build();
         }
 
-        @Bean
-        ChatModel recommendationChatModel(AiProperties properties,
-                @Qualifier("aiHttpClient") HttpClient httpClient) {
-            var requestFactory = new JdkClientHttpRequestFactory(httpClient);
-            requestFactory.setReadTimeout(Duration.ofSeconds(properties.readTimeoutSeconds()));
-
-            var api = OllamaApi.builder()
-                    .baseUrl(properties.baseUrl().toString())
-                    .restClientBuilder(RestClient.builder().requestFactory(requestFactory))
-                    .build();
-
-            return switch (properties.provider()) {
-                case OLLAMA -> OllamaChatModel.builder()
-                        .ollamaApi(api)
-                        .options(OllamaChatOptions.builder()
-                                .model(properties.model())
-                                .temperature(properties.temperature())
-                                .numPredict(properties.maxOutputTokens())
-                                .build())
-                        // Provision models explicitly; application startup must not download them.
-                        .modelManagementOptions(ModelManagementOptions.builder()
-                                .pullModelStrategy(PullModelStrategy.NEVER).build())
-                        // A single attempt avoids amplifying a slow or unavailable local model.
-                        .retryTemplate(new RetryTemplate(RetryPolicy.withMaxRetries(0)))
-                        .build();
-            };
+        @Bean({"aiChatModel", "recommendationChatModel"})
+        ChatModel aiChatModel(AiProperties properties,
+                @Qualifier("aiHttpClient") HttpClient httpClient, ObjectProvider<AiModelProvider> providers) {
+            var matches = providers.stream()
+                    .filter(provider -> provider.id().equals(properties.provider())).toList();
+            if (matches.size() != 1) {
+                throw new IllegalStateException("Expected exactly one AI provider for '"
+                        + properties.provider() + "', found " + matches.size());
+            }
+            return matches.getFirst().createChatModel(properties, httpClient);
         }
 
-        @Bean
-        ChatClient recommendationChatClient(@Qualifier("recommendationChatModel") ChatModel model) {
+        @Bean({"aiChatClient", "recommendationChatClient"})
+        ChatClient aiChatClient(@Qualifier("aiChatModel") ChatModel model) {
             return ChatClient.create(model);
         }
     }

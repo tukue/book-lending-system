@@ -13,14 +13,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import se.lexicon.springboot_practice.ai.AiModelProvider;
+import se.lexicon.springboot_practice.ai.OllamaAiModelProvider;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class AiConfigurationTests {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withUserConfiguration(AiConfiguration.class);
+            .withUserConfiguration(AiConfiguration.class, OllamaAiModelProvider.class);
 
     @Test
     void disabledByDefaultWithoutCreatingAnAiClient() {
@@ -30,7 +36,7 @@ class AiConfigurationTests {
             AiProperties properties = context.getBean(AiProperties.class);
             assertThat(properties.enabled()).isFalse();
             assertThat(properties.model()).isEqualTo("mistral:7b");
-            assertThat(properties.provider()).isEqualTo(AiProperties.Provider.OLLAMA);
+            assertThat(properties.provider()).isEqualTo("ollama");
         });
     }
 
@@ -51,6 +57,44 @@ class AiConfigurationTests {
             runner.withPropertyValues("library.ai.enabled=true", invalidProperty)
                     .run(context -> assertThat(context).hasFailed());
         }
+    }
+
+    @Test
+    void customProviderCanBeSelectedWithoutChangingSharedConfiguration() {
+        ChatModel model = mock(ChatModel.class);
+        AiModelProvider provider = mock(AiModelProvider.class);
+        when(provider.id()).thenReturn("custom");
+        when(provider.createChatModel(any(), any())).thenReturn(model);
+
+        runner.withBean("customProvider", AiModelProvider.class, () -> provider)
+                .withPropertyValues("library.ai.enabled=true", "library.ai.provider=custom")
+                .run(context -> {
+                    assertThat(context).hasNotFailed().hasSingleBean(ChatClient.class);
+                    assertThat(context.getBean("aiChatModel")).isSameAs(model);
+                    assertThat(context.getBean("recommendationChatModel")).isSameAs(model);
+                    assertThat(context.getBean("aiChatClient"))
+                            .isSameAs(context.getBean("recommendationChatClient"));
+                    verify(provider).createChatModel(context.getBean(AiProperties.class),
+                            context.getBean("aiHttpClient", java.net.http.HttpClient.class));
+                });
+    }
+
+    @Test
+    void duplicateProviderIdsFailWithAnExplicitError() {
+        AiModelProvider duplicate = mock(AiModelProvider.class);
+        when(duplicate.id()).thenReturn("ollama");
+        runner.withBean("duplicateProvider", AiModelProvider.class, () -> duplicate)
+                .withPropertyValues("library.ai.enabled=true")
+                .run(context -> assertThat(context.getStartupFailure())
+                        .hasRootCauseMessage("Expected exactly one AI provider for 'ollama', found 2"));
+    }
+
+    @Test
+    void enabledWithoutAnyProviderFailsWithAnExplicitError() {
+        new ApplicationContextRunner().withUserConfiguration(AiConfiguration.class)
+                .withPropertyValues("library.ai.enabled=true")
+                .run(context -> assertThat(context.getStartupFailure())
+                        .hasRootCauseMessage("Expected exactly one AI provider for 'ollama', found 0"));
     }
 
     @Test
