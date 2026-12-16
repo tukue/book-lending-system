@@ -60,3 +60,73 @@ src/main/java/se/lexicon/springboot_practice/
 
 - App: http://localhost:8082
 - H2 Console: http://localhost:8082/h2-console
+
+## Optional AI integration
+
+The application provides an opt-in Spring AI integration with pluggable model
+providers. AI is **disabled by default**; normal startup and CI tests do not
+require a model server, credentials, or downloaded models. This feature prepares
+client beans for future consumers and does not expose an AI endpoint.
+
+No provider implementation is bundled. To enable AI, add an `AiModelProvider`
+adapter and explicitly supply its provider ID, server URL, and model ID. There is
+no default provider, endpoint, or model. Provision the model separately when required by
+its provider.
+
+```bash
+AI_ENABLED=true \
+AI_PROVIDER='<registered-provider-id>' \
+AI_BASE_URL='https://your-model-server.example' \
+AI_MODEL='<provider-model-id>' \
+./mvnw spring-boot:run
+```
+
+Replace the placeholders with settings supported by your installed adapter.
+Selecting a provider ID does not install an integration. Configure any provider
+credentials through that adapter's external configuration.
+
+| Environment variable | Default | Purpose |
+|---|---|---|
+| `AI_ENABLED` | `false` | Create the AI model and client beans |
+| `AI_PROVIDER` | Required when enabled | ID of a registered `AiModelProvider` bean |
+| `AI_BASE_URL` | Required when enabled | Provider's HTTP(S) server URL |
+| `AI_MODEL` | Required when enabled | Provider model ID |
+| `LIBRARY_AI_CONNECT_TIMEOUT_SECONDS` | `5` | Connection timeout, 1–30 seconds |
+| `LIBRARY_AI_READ_TIMEOUT_SECONDS` | `60` | Synchronous response timeout, 1–300 seconds |
+| `LIBRARY_AI_MAX_OUTPUT_TOKENS` | `512` | Maximum generated tokens, 1–4096 |
+| `LIBRARY_AI_TEMPERATURE` | `0.2` | Generation temperature, 0–2 |
+
+Settings bind to `library.ai` configuration properties and are validated when AI
+is enabled. Missing or invalid settings, unknown providers, and duplicate selected
+provider IDs fail startup. Provider-specific environment variable fallbacks are
+not used. The integration creates a `ChatModel` named `aiChatModel` and a
+`ChatClient` named `aiChatClient` only when enabled. Consumers depend on these
+Spring AI interfaces rather than a provider implementation or a particular use
+case.
+
+### Adding a provider
+
+Implement `AiModelProvider` and register it as a Spring bean using `@Component`
+or `@Bean`. Its `id()` is selected through `AI_PROVIDER`; its
+`createChatModel(...)` constructs the provider-specific Spring AI model using
+the common settings and managed HTTP client. Shared configuration and consuming
+services require no changes or provider switches. Add the provider's dependencies,
+credential configuration, and tests in that adapter.
+
+Adapters must honor the configured timeout and generation limits, avoid startup
+network calls and model downloads, and configure retries explicitly. The supplied
+HTTP client is managed by Spring and closes at shutdown; adapters must not close
+it. Provider credentials belong in external configuration, never in the common
+model settings or source control. Provider adapters own transport behavior,
+including retries and timeout enforcement. Streaming needs separate transport and
+timeout configuration.
+
+The configured server receives prompts and may incur usage costs or consume local
+resources. Use a trusted endpoint supplied by the operator. Apply authentication,
+authorization, and request limits when adding an AI endpoint.
+
+Run `mvn test` to verify disabled startup, required configuration, property
+validation, configured request options, custom provider selection, ambiguous
+provider rejection, client delegation, and error propagation. Tests register
+mock providers and models; they do not call a model server. Each adapter should
+add its own transport, timeout, and retry tests.

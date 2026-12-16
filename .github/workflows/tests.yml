@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   test:
-    name: Maven tests (Java 21)
+    name: Maven tests (Java 25)
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -20,11 +20,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Java 21
+      - name: Set up Java 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
           cache: maven
 
       - name: Run tests
