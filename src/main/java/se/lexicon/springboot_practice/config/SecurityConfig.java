@@ -18,7 +18,9 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/csrf").authenticated()
+                        // Intentional first-match policy: any authenticated user may read the catalog.
                         .requestMatchers(HttpMethod.GET, "/api/books", "/api/books/**").authenticated()
+                        // Remaining catalog methods and all member/lending access are staff-only.
                         .requestMatchers("/api/books", "/api/books/**",
                                 "/api/members", "/api/members/**",
                                 "/api/borrow", "/api/borrow/**").hasRole("LIBRARIAN")

@@ -14,6 +14,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 @SpringBootTest(properties = "spring.security.user.password=test-password-only")
 class SecurityIntegrationTests {
@@ -72,9 +73,11 @@ class SecurityIntegrationTests {
         String body = result.getResponse().getContentAsString();
         String token = com.jayway.jsonpath.JsonPath.read(body, "$.token");
         String header = com.jayway.jsonpath.JsonPath.read(body, "$.headerName");
+        MockHttpSession session = assertInstanceOf(MockHttpSession.class,
+                result.getRequest().getSession(false), "Fetching a CSRF token must create a session");
         mvc.perform(post("/api/books")
                         .with(httpBasic("librarian", "test-password-only"))
-                        .session((MockHttpSession) result.getRequest().getSession(false))
+                        .session(session)
                         .header(header, token).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"CSRF client test\",\"author\":\"Author\"}"))
                 .andExpect(status().isCreated());
