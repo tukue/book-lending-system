@@ -6,12 +6,12 @@ import org.springframework.transaction.annotation.Transactional;
 import se.lexicon.springboot_practice.dto.MemberRequest;
 import se.lexicon.springboot_practice.dto.MemberResponse;
 import se.lexicon.springboot_practice.entity.Member;
-import se.lexicon.springboot_practice.entity.BorrowRecord;
 import se.lexicon.springboot_practice.exception.ResourceNotFoundException;
 import se.lexicon.springboot_practice.repository.BorrowRecordRepository;
 import se.lexicon.springboot_practice.repository.MemberRepository;
 
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 @RequiredArgsConstructor
@@ -22,8 +22,8 @@ public class MemberService {
     private final BorrowRecordRepository borrowRecordRepository;
 
     @Transactional(readOnly = true)
-    public List<MemberResponse> getAllMembers() {
-        return memberRepository.findAll().stream().map(this::toResponse).toList();
+    public Page<MemberResponse> getAllMembers(Pageable pageable) {
+        return memberRepository.findAll(pageable).map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -40,16 +40,18 @@ public class MemberService {
     }
 
     public MemberResponse updateMember(Long id, MemberRequest request) {
-        Member member = findById(id);
+        Member member = memberRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Member not found with id: " + id));
         member.setName(request.getName());
         member.setEmail(request.getEmail());
-        return toResponse(memberRepository.save(member));
+        return toResponse(member);
     }
 
     public void deleteMember(Long id) {
-        Member member = findById(id);
-        if (borrowRecordRepository.existsByMemberIdAndStatus(id, BorrowRecord.BorrowStatus.BORROWED)) {
-            throw new IllegalStateException("Cannot delete member '" + member.getName() + "' as they have unreturned books");
+        Member member = memberRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Member not found with id: " + id));
+        if (borrowRecordRepository.existsByMemberId(id)) {
+            throw new IllegalStateException("Cannot delete member '" + member.getName() + "' because they have loan history");
         }
         memberRepository.delete(member);
     }

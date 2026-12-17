@@ -1,13 +1,16 @@
 package se.lexicon.springboot_practice.controller;
 
 import lombok.RequiredArgsConstructor;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import se.lexicon.springboot_practice.dto.BorrowRequest;
 import se.lexicon.springboot_practice.dto.BorrowResponse;
 import se.lexicon.springboot_practice.service.BorrowService;
 
-import java.util.List;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import se.lexicon.springboot_practice.dto.PageResponse;
 
 @RestController
 @RequestMapping("/api/borrow")
@@ -17,7 +20,7 @@ public class BorrowController {
     private final BorrowService borrowService;
 
     @PostMapping
-    public ResponseEntity<BorrowResponse> borrowBook(@RequestBody BorrowRequest request) {
+    public ResponseEntity<BorrowResponse> borrowBook(@Valid @RequestBody BorrowRequest request) {
         return ResponseEntity.ok(borrowService.borrowBook(request));
     }
 
@@ -27,12 +30,14 @@ public class BorrowController {
     }
 
     @GetMapping("/history/{memberId}")
-    public ResponseEntity<List<BorrowResponse>> getMemberHistory(@PathVariable Long memberId) {
-        return ResponseEntity.ok(borrowService.getMemberHistory(memberId));
+    public PageResponse<BorrowResponse> getMemberHistory(@PathVariable Long memberId,
+            @PageableDefault(size = 20, sort = "id") Pageable pageable) {
+        return PageResponse.from(borrowService.getMemberHistory(memberId, pageable));
     }
 
     @GetMapping("/overdue")
-    public ResponseEntity<List<BorrowResponse>> getOverdue() {
-        return ResponseEntity.ok(borrowService.getOverdueRecords());
+    public PageResponse<BorrowResponse> getOverdue(
+            @PageableDefault(size = 20, sort = "id") Pageable pageable) {
+        return PageResponse.from(borrowService.getOverdueRecords(pageable));
     }
 }

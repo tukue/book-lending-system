@@ -9,7 +9,9 @@ import se.lexicon.springboot_practice.dto.MemberRequest;
 import se.lexicon.springboot_practice.dto.MemberResponse;
 import se.lexicon.springboot_practice.service.MemberService;
 
-import java.util.List;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import se.lexicon.springboot_practice.dto.PageResponse;
 
 @RestController
 @RequestMapping("/api/members")
@@ -19,8 +21,9 @@ public class MemberController {
     private final MemberService memberService;
 
     @GetMapping
-    public List<MemberResponse> getAllMembers() {
-        return memberService.getAllMembers();
+    public PageResponse<MemberResponse> getAllMembers(
+            @PageableDefault(size = 20, sort = "id") Pageable pageable) {
+        return PageResponse.from(memberService.getAllMembers(pageable));
     }
 
     @GetMapping("/{id}")

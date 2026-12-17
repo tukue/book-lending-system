@@ -6,12 +6,12 @@ import org.springframework.transaction.annotation.Transactional;
 import se.lexicon.springboot_practice.dto.BookRequest;
 import se.lexicon.springboot_practice.dto.BookResponse;
 import se.lexicon.springboot_practice.entity.Book;
-import se.lexicon.springboot_practice.entity.BorrowRecord;
 import se.lexicon.springboot_practice.exception.ResourceNotFoundException;
 import se.lexicon.springboot_practice.repository.BookRepository;
 import se.lexicon.springboot_practice.repository.BorrowRecordRepository;
 
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 @RequiredArgsConstructor
@@ -22,13 +22,13 @@ public class BookService {
     private final BorrowRecordRepository borrowRecordRepository;
 
     @Transactional(readOnly = true)
-    public List<BookResponse> getAllBooks() {
-        return bookRepository.findAll().stream().map(this::toResponse).toList();
+    public Page<BookResponse> getAllBooks(Pageable pageable) {
+        return bookRepository.findAll(pageable).map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
-    public List<BookResponse> getAvailableBooks() {
-        return bookRepository.findByAvailableTrue().stream().map(this::toResponse).toList();
+    public Page<BookResponse> getAvailableBooks(Pageable pageable) {
+        return bookRepository.findByAvailableTrue(pageable).map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -47,17 +47,19 @@ public class BookService {
     }
 
     public BookResponse updateBook(Long id, BookRequest request) {
-        Book book = findById(id);
+        Book book = bookRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Book not found with id: " + id));
         book.setTitle(request.getTitle());
         book.setAuthor(request.getAuthor());
         book.setIsbn(request.getIsbn());
-        return toResponse(bookRepository.save(book));
+        return toResponse(book);
     }
 
     public void deleteBook(Long id) {
-        Book book = findById(id);
-        if (borrowRecordRepository.existsByBookIdAndStatus(id, BorrowRecord.BorrowStatus.BORROWED)) {
-            throw new IllegalStateException("Cannot delete book '" + book.getTitle() + "' as it is currently on loan");
+        Book book = bookRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Book not found with id: " + id));
+        if (borrowRecordRepository.existsByBookId(id)) {
+            throw new IllegalStateException("Cannot delete book '" + book.getTitle() + "' because it has loan history");
         }
         bookRepository.delete(book);
     }
