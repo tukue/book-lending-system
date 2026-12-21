@@ -168,3 +168,9 @@ unavailable. The version is managed by JPA and is not accepted in request DTOs.
 `ConcurrentBorrowingTests` synchronizes two independent transactions after they
 read the same version, then checks one successful commit, one optimistic conflict,
 one new loan, and an unavailable book with an incremented version.
+
+## Testing
+
+Run `mvn clean verify` for tests and JaCoCo coverage. See the
+[testing roadmap](docs/testing-roadmap.md) for coverage by layer, fixture isolation,
+and planned database-container testing.

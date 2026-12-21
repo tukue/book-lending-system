@@ -40,17 +40,23 @@ class ConcurrentBorrowingTests {
                 .author("James Clear").available(true).build());
         var member = members.saveAndFlush(Member.builder().name("Reader")
                 .email("concurrent-reader@example.com").build());
+        var secondMember = members.saveAndFlush(Member.builder().name("Second reader")
+                .email("second-concurrent-reader@example.com").build());
+        var memberIds = List.of(member.getId(), secondMember.getId());
         long initialLoans = records.count();
         var bothRead = new CyclicBarrier(2);
         var pool = Executors.newFixedThreadPool(2);
         try {
             var tasks = java.util.stream.IntStream.range(0, 2).mapToObj(i ->
-                    pool.submit(() -> attemptBorrow(book.getId(), member.getId(), bothRead))).toList();
+                    pool.submit(() -> attemptBorrow(book.getId(), memberIds.get(i), bothRead))).toList();
             var outcomes = List.of(tasks.get(0).get(15, TimeUnit.SECONDS),
                     tasks.get(1).get(15, TimeUnit.SECONDS));
             assertThat(outcomes).containsExactlyInAnyOrder("committed", "optimistic conflict");
             assertThat(records.count()).isEqualTo(initialLoans + 1);
             var stored = books.findById(book.getId()).orElseThrow();
+            assertThat(records.findAll().stream().filter(loan -> loan.getBook().getId().equals(book.getId())
+                    && loan.getStatus() == se.lexicon.springboot_practice.entity.BorrowRecord.BorrowStatus.BORROWED)
+                    .count()).isEqualTo(1);
             assertThat(stored.isAvailable()).isFalse();
             assertThat(stored.getVersion()).isEqualTo(book.getVersion() + 1);
         }

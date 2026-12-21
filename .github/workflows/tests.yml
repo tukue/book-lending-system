@@ -28,4 +28,13 @@ jobs:
           cache: maven
 
       - name: Run tests
-        run: mvn --batch-mode --no-transfer-progress clean test
+        run: mvn --batch-mode --no-transfer-progress clean verify
+
+      - name: Upload coverage and test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-and-coverage
+          path: |
+            target/site/jacoco/
+            target/surefire-reports/
