@@ -156,3 +156,15 @@ a dedicated search index rather than leading-wildcard LIKE queries.
 The book search response is a page envelope (`content`, `page`, `size`,
 `totalElements`, `totalPages`), replacing the catalog endpoint’s bare array.
 Pages default to 18 items and are capped at 100.
+
+## Concurrent borrowing
+
+`Book.version` uses JPA `@Version` optimistic locking. When two transactions read
+the same available book, only one can commit its availability update. The other
+transaction rolls back, including its loan record, and the API returns HTTP 409.
+Reload the book before deciding whether to retry; an already borrowed book remains
+unavailable. The version is managed by JPA and is not accepted in request DTOs.
+
+`ConcurrentBorrowingTests` synchronizes two independent transactions after they
+read the same version, then checks one successful commit, one optimistic conflict,
+one new loan, and an unavailable book with an incremented version.
