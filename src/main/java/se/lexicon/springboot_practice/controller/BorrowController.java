@@ -1,6 +1,7 @@
 package se.lexicon.springboot_practice.controller;
 
 import lombok.RequiredArgsConstructor;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import se.lexicon.springboot_practice.dto.BorrowRequest;
@@ -17,7 +18,7 @@ public class BorrowController {
     private final BorrowService borrowService;
 
     @PostMapping
-    public ResponseEntity<BorrowResponse> borrowBook(@RequestBody BorrowRequest request) {
+    public ResponseEntity<BorrowResponse> borrowBook(@Valid @RequestBody BorrowRequest request) {
         return ResponseEntity.ok(borrowService.borrowBook(request));
     }
 
