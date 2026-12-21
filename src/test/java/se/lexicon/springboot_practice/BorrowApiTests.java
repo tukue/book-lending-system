@@ -58,6 +58,32 @@ class BorrowApiTests {
     }
 
     @Test
+    void missingOrNullDurationWithValidIdsReportsDurationError() throws Exception {
+        for (String body : new String[]{"{\"bookId\":1,\"memberId\":2}",
+                "{\"bookId\":1,\"memberId\":2,\"borrowDays\":null}"}) {
+            mvc.perform(post("/api/borrow").with(user("staff").roles("LIBRARIAN")).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.borrowDays").isString())
+                    .andExpect(jsonPath("$.bookId").doesNotExist())
+                    .andExpect(jsonPath("$.memberId").doesNotExist());
+        }
+        verifyNoInteractions(lending);
+    }
+
+    @Test
+    void durationBoundariesReachService() throws Exception {
+        for (int days : new int[]{1, 365}) {
+            mvc.perform(post("/api/borrow").with(user("staff").roles("LIBRARIAN")).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"bookId\":1,\"memberId\":2,\"borrowDays\":%d}".formatted(days)))
+                    .andExpect(status().isOk());
+            verify(lending).borrowBook(org.mockito.ArgumentMatchers.argThat(request ->
+                    request.getBorrowDays() == days));
+        }
+    }
+
+    @Test
     void anonymousAndOrdinaryUsersCannotDeleteBooks() throws Exception {
         mvc.perform(delete("/api/books/1").with(csrf())).andExpect(status().isUnauthorized());
         mvc.perform(delete("/api/books/1").with(user("reader")).with(csrf())).andExpect(status().isForbidden());

@@ -11,7 +11,8 @@ public class BorrowRequest {
     @NotNull
     @Positive
     private Long memberId;
+    @NotNull
     @Min(1)
     @Max(365)
-    private int borrowDays;
+    private Integer borrowDays;
 }
