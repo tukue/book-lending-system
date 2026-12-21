@@ -155,4 +155,4 @@ a dedicated search index rather than leading-wildcard LIKE queries.
 
 The book search response is a page envelope (`content`, `page`, `size`,
 `totalElements`, `totalPages`), replacing the catalog endpoint’s bare array.
-Pages default to 20 items and are capped at 100.
+Pages default to 18 items and are capped at 100.

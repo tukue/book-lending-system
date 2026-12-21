@@ -26,7 +26,7 @@ public class BookController {
             @RequestParam(required = false) String title,
             @RequestParam(required = false) String author,
             @RequestParam(required = false) Boolean available,
-            @PageableDefault(size = 20, sort = "id") Pageable pageable) {
+            @PageableDefault(size = 18, sort = "id") Pageable pageable) {
         return PageResponse.from(bookService.searchBooks(title, author, available, pageable));
     }
 
