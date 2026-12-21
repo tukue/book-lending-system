@@ -22,8 +22,11 @@ public class BookController {
 
     @GetMapping
     public PageResponse<BookResponse> getAllBooks(
+            @RequestParam(required = false) String title,
+            @RequestParam(required = false) String author,
+            @RequestParam(required = false) Boolean available,
             @PageableDefault(size = 20, sort = "id") Pageable pageable) {
-        return PageResponse.from(bookService.getAllBooks(pageable));
+        return PageResponse.from(bookService.searchBooks(title, author, available, pageable));
     }
 
     @GetMapping("/available")

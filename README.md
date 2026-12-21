@@ -124,6 +124,37 @@ capped at 100. Consumers must read `content` and request subsequent pages. Histo
 and overdue queries fetch the book/member associations together rather than
 issuing one query per related entity.
 
+## Book search with JPA Specifications
+
+`GET /api/books` accepts optional `title`, `author`, and `available` filters:
+
+```text
+/api/books?title=spring&author=wall&available=true&page=0&size=10&sort=title,asc
+```
+
+Title and author use case-insensitive substring matching, trim surrounding spaces,
+and ignore blank values. `%`, `_`, and `!` match literally. Filters combine with
+AND; omit `available` to include both available and borrowed books. No filters
+returns the existing paginated catalog. The `/api/books/available` endpoint also
+remains available.
+
+For learning, follow `BookController` → `BookService.searchBooks` →
+`BookSpecifications.matching` → `BookRepository.findAll(specification, pageable)`.
+The repository extends `JpaSpecificationExecutor<Book>`. Each Specification builds
+a Criteria API predicate; `.and(...)` combines them into a database query before
+pagination and sorting. DTO mapping stays inside the service transaction.
+Substring matching is useful for this small catalog; a larger catalog may need
+a dedicated search index rather than leading-wildcard LIKE queries.
+
+## HTTP errors
+
+Malformed or missing JSON bodies and invalid path parameter types return HTTP 400.
+Unsupported methods return 405 with an `Allow` header; unsupported request media
+and response formats return 415 and 406 respectively. Spring MVC supplies standard
+problem details for these protocol errors. Bean validation retains the existing
+field-to-message response, and domain errors retain the `error` response field.
+Unexpected failures return a generic 500 response and are logged on the server.
+
 ## Optional AI integration
 
 The application provides an opt-in Spring AI integration with pluggable model

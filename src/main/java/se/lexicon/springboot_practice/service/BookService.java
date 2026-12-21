@@ -8,6 +8,7 @@ import se.lexicon.springboot_practice.dto.BookResponse;
 import se.lexicon.springboot_practice.entity.Book;
 import se.lexicon.springboot_practice.exception.ResourceNotFoundException;
 import se.lexicon.springboot_practice.repository.BookRepository;
+import se.lexicon.springboot_practice.repository.BookSpecifications;
 import se.lexicon.springboot_practice.repository.BorrowRecordRepository;
 
 import org.springframework.data.domain.Page;
@@ -24,6 +25,12 @@ public class BookService {
     @Transactional(readOnly = true)
     public Page<BookResponse> getAllBooks(Pageable pageable) {
         return bookRepository.findAll(pageable).map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<BookResponse> searchBooks(String title, String author, Boolean available, Pageable pageable) {
+        return bookRepository.findAll(BookSpecifications.matching(title, author, available), pageable)
+                .map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
