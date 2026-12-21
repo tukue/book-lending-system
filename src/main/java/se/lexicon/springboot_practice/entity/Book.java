@@ -6,15 +6,19 @@ import lombok.*;
 
 @Entity
 @Table(name = "books")
-@Data
+@Getter
+@Setter
+@ToString
 @NoArgsConstructor
-@AllArgsConstructor
-@Builder
 public class Book {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Setter(AccessLevel.NONE)
+    @Version
+    private Long version;
 
     @NotBlank
     @Column(nullable = false)
@@ -29,4 +33,24 @@ public class Book {
 
     @Column(nullable = false)
     private boolean available = true;
+
+    @Builder
+    public Book(String title, String author, String isbn, boolean available) {
+        this.title = title;
+        this.author = author;
+        this.isbn = isbn;
+        this.available = available;
+    }
+
+    @Override
+    public final boolean equals(Object other) {
+        if (this == other) return true;
+        return other instanceof Book book && getId() != null && getId().equals(book.getId());
+    }
+
+    @Override
+    public final int hashCode() {
+        // Stable before persistence and after updates; also shared by JPA proxies.
+        return Book.class.hashCode();
+    }
 }
