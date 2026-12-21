@@ -10,6 +10,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.UnexpectedRollbackException;
+import jakarta.persistence.OptimisticLockException;
 import org.springframework.transaction.support.TransactionTemplate;
 import se.lexicon.springboot_practice.dto.BorrowRequest;
 import se.lexicon.springboot_practice.entity.Book;
@@ -58,6 +60,31 @@ class ConcurrentBorrowingTests {
         }
     }
 
+    @Test
+    void bookIdentityAndHashSetMembershipSurvivePersistenceAndVersionChanges() {
+        var original = Book.builder().title("Identity").author("Writer").available(true).build();
+        var anotherNewBook = Book.builder().title("Identity").author("Writer").available(true).build();
+        assertThat(original).isNotEqualTo(anotherNewBook);
+        var set = new java.util.HashSet<Book>();
+        set.add(original);
+        books.saveAndFlush(original);
+        assertThat(set).contains(original);
+        var updated = books.findById(original.getId()).orElseThrow();
+        updated.setTitle("Updated identity");
+        updated.setAvailable(false);
+        updated = books.saveAndFlush(updated);
+        assertThat(updated.getVersion()).isGreaterThan(original.getVersion());
+        assertThat(original).isEqualTo(updated);
+        assertThat(set).contains(updated);
+        Long id = original.getId();
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            var proxy = books.getReferenceById(id);
+            assertThat(proxy).isEqualTo(original);
+            assertThat(original).isEqualTo(proxy);
+            assertThat(proxy.hashCode()).isEqualTo(original.hashCode());
+        });
+    }
+
     private String attemptBorrow(Long bookId, Long memberId, CyclicBarrier bothRead) {
         try {
             new TransactionTemplate(transactions).executeWithoutResult(tx -> {
@@ -80,6 +107,14 @@ class ConcurrentBorrowingTests {
         }
         catch (OptimisticLockingFailureException ex) {
             return "optimistic conflict";
+        }
+        catch (UnexpectedRollbackException ex) {
+            for (Throwable cause = ex.getCause(); cause != null; cause = cause.getCause()) {
+                if (cause instanceof OptimisticLockingFailureException || cause instanceof OptimisticLockException) {
+                    return "optimistic conflict";
+                }
+            }
+            throw ex;
         }
     }
 }
