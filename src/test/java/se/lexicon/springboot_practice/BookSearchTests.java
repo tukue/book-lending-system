@@ -30,9 +30,9 @@ class BookSearchTests {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        saveFixture(Book.builder().title("Search Alpha").author("Writer One").available(true).build());
-        saveFixture(Book.builder().title("Search Beta").author("Writer One").available(false).build());
-        saveFixture(Book.builder().title("Search Gamma").author("Writer Two").available(true).build());
+        saveFixture(Book.builder().title("Atomic Habits").author("James Clear").available(true).build());
+        saveFixture(Book.builder().title("The Power of Habit").author("Charles Duhigg").available(false).build());
+        saveFixture(Book.builder().title("The 7 Habits of Highly Effective People").author("Stephen R. Covey").available(true).build());
         saveFixture(Book.builder().title("Search 100%_!").author("Special").available(true).build());
     }
 
@@ -49,19 +49,19 @@ class BookSearchTests {
     @Test
     void combinesCaseInsensitiveTrimmedFilters() throws Exception {
         mvc.perform(get("/api/books").with(user("reader"))
-                .param("title", " SEARCH ").param("author", " ONE ").param("available", "false"))
+                .param("title", " HABIT ").param("author", " DUHIGG ").param("available", "false"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.content[0].title").value("Search Beta"));
+                .andExpect(jsonPath("$.content[0].title").value("The Power of Habit"));
     }
 
     @Test
     void filtersBeforePaginationAndSorting() throws Exception {
         mvc.perform(get("/api/books").with(user("reader"))
-                .param("title", "Search").param("author", "Writer").param("size", "1")
+                .param("title", "Habit").param("author", " ").param("size", "1")
                 .param("page", "1").param("sort", "title,desc"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(3))
                 .andExpect(jsonPath("$.totalPages").value(3))
-                .andExpect(jsonPath("$.content[0].title").value("Search Beta"));
+                .andExpect(jsonPath("$.content[0].title").value("The 7 Habits of Highly Effective People"));
     }
 
     @Test
