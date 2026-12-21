@@ -9,6 +9,7 @@ import se.lexicon.springboot_practice.dto.BookRequest;
 import se.lexicon.springboot_practice.dto.BookResponse;
 import se.lexicon.springboot_practice.service.BookService;
 
+import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import se.lexicon.springboot_practice.dto.PageResponse;
@@ -30,9 +31,8 @@ public class BookController {
     }
 
     @GetMapping("/available")
-    public PageResponse<BookResponse> getAvailableBooks(
-            @PageableDefault(size = 20, sort = "id") Pageable pageable) {
-        return PageResponse.from(bookService.getAvailableBooks(pageable));
+    public List<BookResponse> getAvailableBooks() {
+        return bookService.getAvailableBooks();
     }
 
     @GetMapping("/{id}")

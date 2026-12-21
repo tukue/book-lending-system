@@ -1,11 +1,6 @@
 package se.lexicon.springboot_practice.service;
 
 import lombok.RequiredArgsConstructor;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
-import org.springframework.validation.annotation.Validated;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import se.lexicon.springboot_practice.dto.BorrowRequest;
@@ -21,9 +16,9 @@ import se.lexicon.springboot_practice.repository.BorrowRecordRepository;
 import se.lexicon.springboot_practice.repository.MemberRepository;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @Service
-@Validated
 @RequiredArgsConstructor
 @Transactional
 public class BorrowService {
@@ -32,18 +27,19 @@ public class BorrowService {
     private final MemberRepository memberRepository;
     private final BorrowRecordRepository borrowRecordRepository;
 
-    public BorrowResponse borrowBook(@Valid @NotNull BorrowRequest request) {
-        Book book = bookRepository.findByIdForUpdate(request.getBookId())
+    public BorrowResponse borrowBook(BorrowRequest request) {
+        Book book = bookRepository.findById(request.getBookId())
                 .orElseThrow(() -> new ResourceNotFoundException("Book not found with id: " + request.getBookId()));
 
         if (!book.isAvailable()) {
             throw new BookNotAvailableException("Book '" + book.getTitle() + "' is not available");
         }
 
-        Member member = memberRepository.findByIdForUpdate(request.getMemberId())
+        Member member = memberRepository.findById(request.getMemberId())
                 .orElseThrow(() -> new ResourceNotFoundException("Member not found with id: " + request.getMemberId()));
 
         book.setAvailable(false);
+        bookRepository.save(book);
 
         LocalDate today = LocalDate.now();
         BorrowRecord record = BorrowRecord.builder()
@@ -59,13 +55,7 @@ public class BorrowService {
     }
 
     public BorrowResponse returnBook(Long recordId) {
-        // Lock the book first on every lending path. Read only its ID before locking
-        // so the persistence context cannot retain a stale loan or availability state.
-        Long bookId = borrowRecordRepository.findBookIdById(recordId)
-                .orElseThrow(() -> new ResourceNotFoundException("Borrow record not found with id: " + recordId));
-        Book book = bookRepository.findByIdForUpdate(bookId)
-                .orElseThrow(() -> new ResourceNotFoundException("Book not found with id: " + bookId));
-        BorrowRecord record = borrowRecordRepository.findByIdForUpdate(recordId)
+        BorrowRecord record = borrowRecordRepository.findById(recordId)
                 .orElseThrow(() -> new ResourceNotFoundException("Borrow record not found with id: " + recordId));
 
         if (record.getStatus() == BorrowStatus.RETURNED) {
@@ -74,20 +64,21 @@ public class BorrowService {
 
         record.setReturnDate(LocalDate.now());
         record.setStatus(BorrowStatus.RETURNED);
-        book.setAvailable(true);
+        record.getBook().setAvailable(true);
 
+        bookRepository.save(record.getBook());
+        borrowRecordRepository.save(record);
         return toResponse(record);
     }
 
-    @Transactional(readOnly = true)
-    public Page<BorrowResponse> getMemberHistory(Long memberId, Pageable pageable) {
-        return borrowRecordRepository.findByMemberId(memberId, pageable).map(this::toResponse);
+    public List<BorrowResponse> getMemberHistory(Long memberId) {
+        return borrowRecordRepository.findByMemberId(memberId)
+                .stream().map(this::toResponse).toList();
     }
 
-    @Transactional(readOnly = true)
-    public Page<BorrowResponse> getOverdueRecords(Pageable pageable) {
-        return borrowRecordRepository.findByDueDateBeforeAndStatus(LocalDate.now(), BorrowStatus.BORROWED,
-                pageable).map(this::toResponse);
+    public List<BorrowResponse> getOverdueRecords() {
+        return borrowRecordRepository.findByDueDateBeforeAndStatus(LocalDate.now(), BorrowStatus.BORROWED)
+                .stream().map(this::toResponse).toList();
     }
 
     private BorrowResponse toResponse(BorrowRecord record) {

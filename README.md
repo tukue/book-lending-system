@@ -14,8 +14,6 @@ src/main/java/se/lexicon/springboot_practice/
 │   ├── MemberController
 │   └── HomeController
 ├── service/          # Business logic
-│   ├── BookService
-│   ├── MemberService
 │   └── BorrowService
 ├── repository/       # Data access layer (Spring Data JPA)
 │   ├── BookRepository
@@ -32,7 +30,7 @@ src/main/java/se/lexicon/springboot_practice/
 │   ├── GlobalExceptionHandler
 │   ├── BookNotAvailableException
 │   └── ResourceNotFoundException
-└── DataSeeder        # Idempotent demo data, dev profile only
+└── DataSeeder        # Seeds initial data on startup
 ```
 
 **Request flow:** `Controller → Service → Repository → Database`
@@ -46,8 +44,7 @@ src/main/java/se/lexicon/springboot_practice/
 | Spring Data JPA | Data access abstraction |
 | Spring Security | Authentication & authorization |
 | Spring Validation | Request validation |
-| Hibernate | ORM / schema validation |
-| Flyway | Versioned H2 and MySQL migrations |
+| Hibernate | ORM / DDL generation |
 | H2 (in-memory) | Local development database |
 | MySQL | Production database |
 | Lombok | Boilerplate reduction |
@@ -55,105 +52,14 @@ src/main/java/se/lexicon/springboot_practice/
 | Maven Wrapper | Build tool |
 | Java 21 | Language version |
 
-## Running locally
-
-Select the development profile explicitly:
+## Running Locally
 
 ```bash
-./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+./mvnw spring-boot:run
 ```
 
-The app runs at http://localhost:8082 with a disposable in-memory H2 database.
-Only the `dev` profile seeds sample books and members. Repeating the seeder skips
-existing ISBNs and emails and preserves existing book availability. The H2 console
-is disabled. Supply `SPRING_SECURITY_USER_PASSWORD` to set the librarian password.
-
-## Database configuration
-
-Flyway applies versioned migrations from `db/migration/{vendor}` for H2 and MySQL.
-Hibernate uses `ddl-auto=validate` and never creates or drops tables. Open Session
-in View is disabled; DTO mapping and relationship fetching happen in service
-transactions.
-
-| Profile | Database | Demo data |
-|---|---|---|
-| `dev` | Disposable in-memory H2 | Seeded idempotently |
-| `test` | Isolated in-memory H2 by default | Created by individual tests |
-| `prod` | External MySQL configured by environment | Never seeded |
-
-Production requires `DB_URL` (a MySQL JDBC URL), `DB_USERNAME`, `DB_PASSWORD`,
-`SPRING_PROFILES_ACTIVE=prod`, and `SPRING_SECURITY_USER_PASSWORD`. With no
-explicit development/test profile, database credentials must also be supplied;
-there is no implicit in-memory database fallback. Keep credentials outside source
-control. The production database/user must already exist and the migration user
-needs permission to create the schema objects.
-
-The initial migrations target **new, empty databases**. For an existing schema,
-back up the database, reconcile its schema and data with the migration, and plan
-an explicit Flyway baseline before rollout. Automatic baselining and Flyway clean
-are disabled.
-
-Run `mvn test` to test H2 migrations, lending races, history retention, validation,
-pagination, query counts, development seeding, and security. CI also runs the same
-suite against MySQL. To use an isolated MySQL test database locally:
-
-```bash
-mvn test -Dspring.datasource.url='jdbc:mysql://localhost:3306/library_tests' \
-  -Dspring.datasource.username=library_test -Dspring.datasource.password='<test-password>'
-```
-
-The regression tests delete fixture rows, so use a dedicated test database.
-
-## Lending and pagination
-
-Borrow requests require positive `bookId` and `memberId` values and `borrowDays`
-between **1 and 365**, inclusive. Invalid requests return HTTP 400. Borrowing and
-returning lock the book before modifying loan state; a competing loan or duplicate
-return returns HTTP 409. Book/member deletion also locks the entity and returns
-409 whenever any loan history references it, including returned loans.
-
-The book, available-book, member, member-history, and overdue list endpoints now
-return a page envelope instead of a bare array:
-
-```json
-{"content": [], "page": 0, "size": 20, "totalElements": 0, "totalPages": 0}
-```
-
-Use `?page=0&size=20&sort=id,asc`. Pages are zero-based, default to 20 items, and are
-capped at 100. Consumers must read `content` and request subsequent pages. History
-and overdue queries fetch the book/member associations together rather than
-issuing one query per related entity.
-
-## Book search with JPA Specifications
-
-`GET /api/books` accepts optional `title`, `author`, and `available` filters:
-
-```text
-/api/books?title=spring&author=wall&available=true&page=0&size=10&sort=title,asc
-```
-
-Title and author use case-insensitive substring matching, trim surrounding spaces,
-and ignore blank values. `%`, `_`, and `!` match literally. Filters combine with
-AND; omit `available` to include both available and borrowed books. No filters
-returns the existing paginated catalog. The `/api/books/available` endpoint also
-remains available.
-
-For learning, follow `BookController` → `BookService.searchBooks` →
-`BookSpecifications.matching` → `BookRepository.findAll(specification, pageable)`.
-The repository extends `JpaSpecificationExecutor<Book>`. Each Specification builds
-a Criteria API predicate; `.and(...)` combines them into a database query before
-pagination and sorting. DTO mapping stays inside the service transaction.
-Substring matching is useful for this small catalog; a larger catalog may need
-a dedicated search index rather than leading-wildcard LIKE queries.
-
-## HTTP errors
-
-Malformed or missing JSON bodies and invalid path parameter types return HTTP 400.
-Unsupported methods return 405 with an `Allow` header; unsupported request media
-and response formats return 415 and 406 respectively. Spring MVC supplies standard
-problem details for these protocol errors. Bean validation retains the existing
-field-to-message response, and domain errors retain the `error` response field.
-Unexpected failures return a generic 500 response and are logged on the server.
+- App: http://localhost:8082
+- H2 Console: http://localhost:8082/h2-console
 
 ## Optional AI integration
 
@@ -224,3 +130,29 @@ validation, configured request options, custom provider selection, ambiguous
 provider rejection, client delegation, and error propagation. Tests register
 mock providers and models; they do not call a model server. Each adapter should
 add its own transport, timeout, and retry tests.
+
+## Book search with JPA Specifications
+
+`GET /api/books` accepts optional `title`, `author`, and `available` filters:
+
+```text
+/api/books?title=spring&author=wall&available=true&page=0&size=10&sort=title,asc
+```
+
+Title and author use case-insensitive substring matching, trim surrounding spaces,
+and ignore blank values. `%`, `_`, and `!` match literally. Filters combine with
+AND; omit `available` to include both available and borrowed books. No filters
+returns the full catalog as a page. The `/api/books/available` endpoint retains its existing array response.
+
+For learning, follow `BookController` → `BookService.searchBooks` →
+`BookSpecifications.matching` → `BookRepository.findAll(specification, pageable)`.
+The repository extends `JpaSpecificationExecutor<Book>`. Each Specification builds
+a Criteria API predicate; `.and(...)` combines them into a database query before
+pagination and sorting. DTO mapping stays inside the service transaction.
+Substring matching is useful for this small catalog; a larger catalog may need
+a dedicated search index rather than leading-wildcard LIKE queries.
+
+
+The book search response is a page envelope (`content`, `page`, `size`,
+`totalElements`, `totalPages`), replacing the catalog endpoint’s bare array.
+Pages default to 20 items and are capped at 100.
