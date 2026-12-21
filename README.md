@@ -130,3 +130,29 @@ validation, configured request options, custom provider selection, ambiguous
 provider rejection, client delegation, and error propagation. Tests register
 mock providers and models; they do not call a model server. Each adapter should
 add its own transport, timeout, and retry tests.
+
+## Book search with JPA Specifications
+
+`GET /api/books` accepts optional `title`, `author`, and `available` filters:
+
+```text
+/api/books?title=spring&author=wall&available=true&page=0&size=10&sort=title,asc
+```
+
+Title and author use case-insensitive substring matching, trim surrounding spaces,
+and ignore blank values. `%`, `_`, and `!` match literally. Filters combine with
+AND; omit `available` to include both available and borrowed books. No filters
+returns the full catalog as a page. The `/api/books/available` endpoint retains its existing array response.
+
+For learning, follow `BookController` → `BookService.searchBooks` →
+`BookSpecifications.matching` → `BookRepository.findAll(specification, pageable)`.
+The repository extends `JpaSpecificationExecutor<Book>`. Each Specification builds
+a Criteria API predicate; `.and(...)` combines them into a database query before
+pagination and sorting. DTO mapping stays inside the service transaction.
+Substring matching is useful for this small catalog; a larger catalog may need
+a dedicated search index rather than leading-wildcard LIKE queries.
+
+
+The book search response is a page envelope (`content`, `page`, `size`,
+`totalElements`, `totalPages`), replacing the catalog endpoint’s bare array.
+Pages default to 18 items and are capped at 100.

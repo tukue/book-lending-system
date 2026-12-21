@@ -12,6 +12,9 @@ import se.lexicon.springboot_practice.repository.BookRepository;
 import se.lexicon.springboot_practice.repository.BorrowRecordRepository;
 
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import se.lexicon.springboot_practice.repository.BookSpecifications;
 
 @Service
 @RequiredArgsConstructor
@@ -24,6 +27,12 @@ public class BookService {
     @Transactional(readOnly = true)
     public List<BookResponse> getAllBooks() {
         return bookRepository.findAll().stream().map(this::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<BookResponse> searchBooks(String title, String author, Boolean available, Pageable pageable) {
+        return bookRepository.findAll(BookSpecifications.matching(title, author, available), pageable)
+                .map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
