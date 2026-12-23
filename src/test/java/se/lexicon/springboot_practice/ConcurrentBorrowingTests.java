@@ -38,6 +38,7 @@ class ConcurrentBorrowingTests {
     void onlyOneBorrowCommitsWhenBothTransactionsReadAvailableBook() throws Exception {
         var book = books.saveAndFlush(Book.builder().title("Atomic Habits")
                 .author("James Clear").available(true).build());
+        assertThat(book.getVersion()).isEqualTo(0L);
         var member = members.saveAndFlush(Member.builder().name("Reader")
                 .email("concurrent-reader@example.com").build());
         var secondMember = members.saveAndFlush(Member.builder().name("Second reader")
@@ -58,7 +59,7 @@ class ConcurrentBorrowingTests {
                     && loan.getStatus() == se.lexicon.springboot_practice.entity.BorrowRecord.BorrowStatus.BORROWED)
                     .count()).isEqualTo(1);
             assertThat(stored.isAvailable()).isFalse();
-            assertThat(stored.getVersion()).isEqualTo(book.getVersion() + 1);
+            assertThat(stored.getVersion()).isEqualTo(1L);
         }
         finally {
             pool.shutdownNow();
@@ -73,7 +74,9 @@ class ConcurrentBorrowingTests {
         assertThat(original).isNotEqualTo(anotherNewBook);
         var set = new java.util.HashSet<Book>();
         set.add(original);
+        assertThat(original.getVersion()).isNull();
         books.saveAndFlush(original);
+        assertThat(original.getVersion()).isEqualTo(0L);
         assertThat(set).contains(original);
         var updated = books.findById(original.getId()).orElseThrow();
         updated.setTitle("Updated identity");
