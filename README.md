@@ -157,6 +157,24 @@ The book search response is a page envelope (`content`, `page`, `size`,
 `totalElements`, `totalPages`), replacing the catalog endpoint’s bare array.
 Pages default to 18 items and are capped at 100.
 
+## Loan relationships and fetching
+
+`Book.borrowRecords` and `Member.borrowRecords` provide lazy loan-history
+collections. Their `mappedBy` values refer to `BorrowRecord.book` and
+`BorrowRecord.member`, which own the foreign keys. Set these owning references
+when saving a loan; when keeping entities in memory, update both sides of the
+relationship. No cascading operations or orphan removal are configured, so
+removing a collection entry does not delete loan history.
+
+Both loan references use `FetchType.LAZY`. Member-history and overdue queries
+use `@EntityGraph(attributePaths = {"book", "member"})` to fetch the details
+needed by response DTOs without a separate query for every loan. Other lazy
+associations should be accessed inside a transaction. Generated `toString` and
+equality methods exclude loan associations to avoid recursive traversal.
+
+`RepositoryTests` verifies lazy loading, inverse history navigation, and fetched
+details remaining readable after the persistence context is cleared.
+
 ## Concurrent borrowing
 
 `Book.version` uses JPA `@Version` optimistic locking. When two transactions read

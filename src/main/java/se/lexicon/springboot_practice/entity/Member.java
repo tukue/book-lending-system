@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import lombok.*;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "members")
@@ -25,4 +27,11 @@ public class Member {
     @NotBlank
     @Column(nullable = false, unique = true)
     private String email;
+
+    // BorrowRecord.member owns the foreign key; never cascade deletion of history.
+    @OneToMany(mappedBy = "member")
+    @Builder.Default
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private List<BorrowRecord> borrowRecords = new ArrayList<>();
 }

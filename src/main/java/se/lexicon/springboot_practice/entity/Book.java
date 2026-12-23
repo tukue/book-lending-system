@@ -3,6 +3,8 @@ package se.lexicon.springboot_practice.entity;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import lombok.*;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "books")
@@ -33,6 +35,11 @@ public class Book {
 
     @Column(nullable = false)
     private boolean available = true;
+
+    // BorrowRecord.book owns the foreign key; loan history has an independent lifecycle.
+    @OneToMany(mappedBy = "book")
+    @ToString.Exclude
+    private List<BorrowRecord> borrowRecords = new ArrayList<>();
 
     @Builder
     public Book(String title, String author, String isbn, boolean available) {

@@ -1,6 +1,7 @@
 package se.lexicon.springboot_practice;
 
 import jakarta.persistence.EntityManager;
+import org.hibernate.Hibernate;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +18,32 @@ class RepositoryTests {
     @Autowired MemberRepository members;
     @Autowired BorrowRecordRepository loans;
     @Autowired EntityManager entityManager;
+
+    @Test
+    void loanRelationshipsAndInverseHistoryLoadLazily() {
+        var member = members.save(Member.builder().name("Reader").email("lazy@example.com").build());
+        var book = books.save(Book.builder().title("Lazy Loading").author("Reader").available(false).build());
+        var loan = loans.saveAndFlush(BorrowRecord.builder().book(book).member(member)
+                .borrowDate(LocalDate.now()).dueDate(LocalDate.now().plusDays(7))
+                .status(BorrowRecord.BorrowStatus.BORROWED).build());
+        entityManager.clear();
+
+        var reloaded = loans.findById(loan.getId()).orElseThrow();
+        assertThat(Hibernate.isInitialized(reloaded.getBook())).isFalse();
+        assertThat(Hibernate.isInitialized(reloaded.getMember())).isFalse();
+        // Generated methods must not traverse associations or trigger extra queries.
+        reloaded.toString();
+        reloaded.hashCode();
+        assertThat(Hibernate.isInitialized(reloaded.getBook())).isFalse();
+        assertThat(Hibernate.isInitialized(reloaded.getMember())).isFalse();
+
+        var loadedBook = books.findById(book.getId()).orElseThrow();
+        var loadedMember = members.findById(member.getId()).orElseThrow();
+        assertThat(Hibernate.isInitialized(loadedBook.getBorrowRecords())).isFalse();
+        assertThat(Hibernate.isInitialized(loadedMember.getBorrowRecords())).isFalse();
+        assertThat(loadedBook.getBorrowRecords()).extracting(BorrowRecord::getId).containsExactly(loan.getId());
+        assertThat(loadedMember.getBorrowRecords()).extracting(BorrowRecord::getId).containsExactly(loan.getId());
+    }
 
     @Test
     void combinedSpecificationsFilterBeforePaginationAndCount() {
@@ -49,11 +76,23 @@ class RepositoryTests {
                 .borrowDate(today).dueDate(today.plusDays(7)).status(BorrowRecord.BorrowStatus.BORROWED).build());
         loans.flush();
         entityManager.clear();
-        assertThat(loans.findByMemberId(member.getId())).hasSize(2).allSatisfy(loan -> {
+        var history = loans.findByMemberId(member.getId());
+        entityManager.clear();
+        assertThat(history).hasSize(2).allSatisfy(loan -> {
+            assertThat(Hibernate.isInitialized(loan.getBook())).isTrue();
+            assertThat(Hibernate.isInitialized(loan.getMember())).isTrue();
             assertThat(loan.getBook().getTitle()).isEqualTo("Atomic Habits");
             assertThat(loan.getMember().getEmail()).isEqualTo("history@example.com");
         });
-        assertThat(loans.findByDueDateBeforeAndStatus(today, BorrowRecord.BorrowStatus.BORROWED))
+        var overdueRecords = loans.findByDueDateBeforeAndStatus(today, BorrowRecord.BorrowStatus.BORROWED);
+        entityManager.clear();
+        assertThat(overdueRecords).allSatisfy(loan -> {
+            assertThat(Hibernate.isInitialized(loan.getBook())).isTrue();
+            assertThat(Hibernate.isInitialized(loan.getMember())).isTrue();
+            assertThat(loan.getBook().getTitle()).isEqualTo("Atomic Habits");
+            assertThat(loan.getMember().getEmail()).isEqualTo("history@example.com");
+        });
+        assertThat(overdueRecords)
                 .extracting(BorrowRecord::getId).containsExactly(overdue.getId());
         assertThat(loans.existsByMemberIdAndStatus(member.getId(), BorrowRecord.BorrowStatus.BORROWED)).isTrue();
     }
