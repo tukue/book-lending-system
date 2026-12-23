@@ -6,14 +6,14 @@ requests, then uploads Surefire results and the JaCoCo HTML/XML report. Open
 percentage threshold is enforced yet. Both Mockito and JaCoCo attach as explicit
 agents so Mockito does not depend on dynamic agent attachment on Java 25.
 
-| Area | Coverage implemented | Next useful increment |
-| --- | --- | --- |
-| Concurrency | Two different members read the same available book version; one commits, one conflicts, one active loan remains | Repeat against the selected production database |
-| Rollback | Loan save fails after a real availability UPDATE is flushed; availability, version, and loan count roll back | Exercise additional database constraint failures |
-| Services | Borrow success, unavailable/missing book, missing member, return twice; active loans prevent book/member deletion | Additional update and deletion edge cases |
-| Repositories | `@DataJpaTest` checks combined search filters, counts, sorting, pagination, member history, persisted relationships, overdue exclusions | Query-count checks if lazy-loading performance becomes a concern |
-| REST/security | Borrow validation, optimistic/unavailable conflicts as HTTP 409, unauthenticated/ordinary-user deletion denial; existing authentication and CSRF tests | Real-server concurrency test if async request handling is introduced |
-| CI/coverage | Maven verify, explicit Mockito agent, JaCoCo report, uploaded artifacts | Agree on meaningful coverage checks after inspecting the baseline |
+| Area | Status | Coverage implemented | Future follow-up (not implemented) |
+| --- | --- | --- | --- |
+| Concurrency | Implemented | Two different members read the same available book version; one commits, one conflicts, one active loan remains | Repeat against the selected production database |
+| Rollback | Implemented | Loan save fails after a real availability UPDATE is flushed; availability, version, and loan count roll back | Exercise additional database constraint failures |
+| Services | Implemented | Borrow success, unavailable/missing book, missing member, return twice; active loans prevent book/member deletion | Additional update and deletion edge cases |
+| Repositories | Implemented | `@DataJpaTest` checks combined search filters, counts, sorting, pagination, member history, persisted relationships, overdue exclusions | Query-count checks if lazy-loading performance becomes a concern |
+| REST/security | Implemented | Borrow validation, optimistic/unavailable conflicts as HTTP 409, unauthenticated/ordinary-user deletion denial; existing authentication and CSRF tests | Real-server concurrency test if async request handling is introduced |
+| CI/coverage | Implemented | Maven verify, explicit Mockito agent, JaCoCo report, uploaded artifacts | Agree on meaningful coverage checks after inspecting the baseline |
 
 Borrow requests now require positive book/member IDs and a borrowing duration of
 1–365 days, inclusive. Invalid requests return HTTP 400 before reaching the service.
